@@ -49,6 +49,7 @@ sealed interface MainAction {
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
     data object UpdateSubscriptions : MainAction
+    data object UpdateTestAndSortSubscriptions : MainAction
     data object ExportAll : MainAction
 
     data object ImportQRcode : MainAction
@@ -126,3 +127,11 @@ internal class MainTestRequests {
         bulk = null
     }
 }
+
+/**
+ * Subscriptions the one-tap update-test-sort run covers: the selected group
+ * alone, or every group when the All group (empty ID) is selected.
+ */
+internal fun updateTestSortSubIds(selectedGroupId: String, groupIds: List<String>): List<String> =
+    if (selectedGroupId.isNotEmpty()) listOf(selectedGroupId)
+    else groupIds.filter { it.isNotEmpty() }

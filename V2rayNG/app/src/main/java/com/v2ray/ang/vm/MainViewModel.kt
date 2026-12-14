@@ -19,6 +19,7 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
+import com.v2ray.ang.dto.SubscriptionUpdateMessage
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
@@ -39,6 +40,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.updateTestSortSubIds
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
@@ -393,6 +395,7 @@ class MainViewModel(
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
             MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(uiState.value.selectedGroupId.ifEmpty { null })
+            MainAction.UpdateTestAndSortSubscriptions -> updateTestAndSortSubscriptions()
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)
@@ -666,6 +669,35 @@ class MainViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * One tap, three steps in series per subscription: update the
+     * subscription, test the real delay of its servers, then sort them by
+     * the test results. The foreground subscription service runs the chain,
+     * so it finishes even if the user leaves this screen; the existing
+     * sub-update-finish event refreshes the groups afterwards.
+     */
+    private fun updateTestAndSortSubscriptions() {
+        val subIds = updateTestSortSubIds(
+            selectedGroupId = uiState.value.selectedGroupId,
+            groupIds = uiState.value.groups.map { it.id }
+        )
+        if (subIds.isEmpty()) {
+            toast(R.string.title_update_subscription_no_subscription)
+            return
+        }
+        MessageHelper.sendMsg2SubscriptionService(
+            app,
+            SubscriptionUpdateMessage(
+                key = AppConfig.MSG_SUB_UPDATE_START,
+                forcedUpdate = true,
+                subIds = subIds,
+                testAfterUpdate = true,
+                sortAfterTest = true
+            )
+        )
+        toast(R.string.title_update_test_sort_started)
     }
 
     fun updateSubscriptionsOnly(subId: String? = null) {

@@ -317,6 +317,8 @@
     <string name="title_real_ping_all_server">د ریښتیني ځنډ ازموینه</string>
     <string name="title_user_asset_setting">د منابعو فایلونه</string>
     <string name="title_sort_by_test_results">د ازموینې د پایلو له مخې ترتیبول</string>
+    <string name="title_update_test_sort">تازه کول، ازموینه او ترتیبول</string>
+    <string name="title_update_test_sort_started">ګډونونه تازه کېږي، بیا اصلي ځنډ ازمېل کېږي او ترتیبېږي</string>
     <string name="title_filter_config">کانفیګونه فلټر کول</string>
     <string name="filter_config_all">ټول</string>
     <string name="summary_scan_qrcode">د کمرې د پرانیستلو او سکن کولو لپاره پر سکرین ټک وهئ</string>

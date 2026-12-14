@@ -374,6 +374,8 @@
     <string name="title_real_ping_all_server">Testar latências reais</string>
     <string name="title_user_asset_setting">Arquivos de recurso</string>
     <string name="title_sort_by_test_results">Ordenar por resultados do teste</string>
+    <string name="title_update_test_sort">Atualizar, testar e ordenar</string>
+    <string name="title_update_test_sort_started">Atualizando assinaturas, depois testando a latência real e ordenando</string>
     <string name="title_filter_config">Filtrar configurações</string>
     <string name="filter_config_all">Todas</string>
     <string name="summary_scan_qrcode">Toque na tela para abrir a câmera e escanear</string>

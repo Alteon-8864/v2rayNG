@@ -70,6 +70,9 @@ fun MainTopBar(
         },
         actions = {
             if (!showSearch) {
+                IconButton(onClick = { onAction(MainAction.UpdateTestAndSortSubscriptions) }) {
+                    Icon(painterResource(R.drawable.ic_refresh_24dp), contentDescription = stringResource(R.string.title_update_test_sort))
+                }
                 IconButton(onClick = { onSearchToggle(true) }) {
                     Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
                 }

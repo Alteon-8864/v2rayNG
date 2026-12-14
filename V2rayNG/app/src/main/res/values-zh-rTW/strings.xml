@@ -376,6 +376,8 @@
     <string name="title_real_ping_all_server">測試真連接延遲</string>
     <string name="title_user_asset_setting">資源檔案</string>
     <string name="title_sort_by_test_results">依測試結果排序</string>
+    <string name="title_update_test_sort">更新、測試並排序</string>
+    <string name="title_update_test_sort_started">正在更新訂閱，隨後測試真實延遲並依結果排序</string>
     <string name="title_filter_config">篩選設定</string>
     <string name="filter_config_all">所有</string>
     <string name="summary_scan_qrcode">點一下螢幕以開啟相機並掃描</string>

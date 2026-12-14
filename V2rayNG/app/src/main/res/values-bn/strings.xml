@@ -376,6 +376,8 @@
     <string name="title_real_ping_all_server">প্রকৃত বিলম্ব পরীক্ষা করুন</string>
     <string name="title_user_asset_setting">অ্যাসেট ফাইল</string>
     <string name="title_sort_by_test_results">টেস্ট ফলাফল দ্বারা সাজানো</string>
+    <string name="title_update_test_sort">আপডেট, পরীক্ষা ও সাজানো</string>
+    <string name="title_update_test_sort_started">সাবস্ক্রিপশন আপডেট হচ্ছে, তারপর প্রকৃত বিলম্ব পরীক্ষা ও সাজানো হবে</string>
     <string name="title_filter_config">কনফিগারেশন ফাইল ফিল্টার করুন</string>
     <string name="filter_config_all">সব</string>
     <string name="summary_scan_qrcode">ক্যামেরা স্ক্যান খুলতে পর্দায় ট্যাপ করুন</string>

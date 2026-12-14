@@ -377,6 +377,8 @@
     <string name="title_real_ping_all_server">Real gecikmələri sınaqdan keçir</string>
     <string name="title_user_asset_setting">Resurs faylları</string>
     <string name="title_sort_by_test_results">Sınaq nəticələrinə görə çeşidlə</string>
+    <string name="title_update_test_sort">Yenilə, sına və çeşidlə</string>
+    <string name="title_update_test_sort_started">Abunəliklər yenilənir, sonra real gecikmə sınanır və çeşidlənir</string>
     <string name="title_filter_config">Konfiqurasiyaları filtrdən keçir</string>
     <string name="filter_config_all">Hamısı</string>
     <string name="summary_scan_qrcode">Kameranı açmaq və skan etmək üçün ekrana toxunun</string>

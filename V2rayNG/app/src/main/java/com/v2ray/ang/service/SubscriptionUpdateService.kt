@@ -18,6 +18,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,45 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+
+/** Steps one subscription runs, in this order: update, test, sort. */
+internal data class SubscriptionUpdatePlan(
+    val update: Boolean,
+    val test: Boolean,
+    val sort: Boolean,
+    val removeInvalid: Boolean
+)
+
+/**
+ * Decides the steps for one subscription. The one-tap update-test-sort
+ * request ([SubscriptionUpdateMessage.testAfterUpdate] and
+ * [SubscriptionUpdateMessage.sortAfterTest]) forces the test and the sort
+ * for that batch without touching the auto settings, and never removes
+ * invalid servers: the button runs exactly the three named steps. Every
+ * other caller keeps the settings-driven behaviour, including skipping a
+ * disabled or URL-less subscription entirely.
+ */
+internal fun subscriptionUpdatePlan(
+    message: SubscriptionUpdateMessage,
+    canUpdate: Boolean,
+    prefUpdate: Boolean,
+    prefAutoTest: Boolean,
+    prefAutoRemoveInvalid: Boolean,
+    prefAutoSort: Boolean
+): SubscriptionUpdatePlan {
+    if (!canUpdate && !message.testAfterUpdate) {
+        return SubscriptionUpdatePlan(update = false, test = false, sort = false, removeInvalid = false)
+    }
+    val test = message.testAfterUpdate || prefAutoTest
+    return SubscriptionUpdatePlan(
+        update = canUpdate && (message.forcedUpdate || prefUpdate),
+        test = test,
+        sort = test && (message.sortAfterTest || (prefAutoTest && prefAutoSort)),
+        removeInvalid = test && !message.testAfterUpdate && prefAutoTest && prefAutoRemoveInvalid
+    )
+}
 
 class SubscriptionUpdateService : Service() {
 
@@ -38,6 +77,10 @@ class SubscriptionUpdateService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
 
     private val runningTasks = AtomicInteger(0)
+
+    // A second tap of the update-test-sort button while its batch is still
+    // running must not interleave a second test/sort over the same servers.
+    private val updateTestSortRunning = AtomicBoolean(false)
 
     // manage active batch workers so each batch is independent and cancellable
     private val activeWorkers = Collections.synchronizedList(mutableListOf<RealPingWorkerService>())
@@ -91,18 +134,35 @@ class SubscriptionUpdateService : Service() {
     }
 
     private fun handleUpdateStart(message: SubscriptionUpdateMessage) {
+        if (message.testAfterUpdate && !updateTestSortRunning.compareAndSet(false, true)) {
+            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService update-test-sort already running, ignoring duplicate")
+            return
+        }
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService starting update task for ${message.subIds.size} subscriptions")
 
         runningTasks.incrementAndGet()
         serviceScope.launch {
             updateSemaphore.withPermit {
                 try {
+                    // Serial per subscription: update, then test, then sort,
+                    // and only then the next subscription.
                     message.subIds.forEach { subId ->
-                        updateSingle(subId, message.forcedUpdate)
+                        try {
+                            updateSingle(subId, message)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            // One failing subscription must not block the
+                            // remaining ones in the serial chain.
+                            LogUtil.e(AppConfig.TAG, "SubscriptionUpdateService failed for subscription $subId", e)
+                        }
                     }
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "SubscriptionUpdateService update failed", e)
                 } finally {
+                    if (message.testAfterUpdate) {
+                        updateTestSortRunning.set(false)
+                    }
                     if (runningTasks.decrementAndGet() == 0 && activeWorkers.isEmpty()) {
                         MessageHelper.sendMsg2UI(this@SubscriptionUpdateService, AppConfig.MSG_SUB_UPDATE_FINISH, "")
                         NotificationHelper.stopForeground(this@SubscriptionUpdateService)
@@ -113,29 +173,39 @@ class SubscriptionUpdateService : Service() {
         }
     }
 
-    private suspend fun updateSingle(subId: String, forcedUpdate: Boolean) {
+    private suspend fun updateSingle(subId: String, message: SubscriptionUpdateMessage) {
         val subItem = MmkvManager.decodeSubscription(subId) ?: return
-        if (!subItem.enabled || subItem.url.isEmpty()) {
+        val plan = subscriptionUpdatePlan(
+            message = message,
+            canUpdate = subItem.enabled && subItem.url.isNotEmpty(),
+            prefUpdate = MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false),
+            prefAutoTest = MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false),
+            prefAutoRemoveInvalid = MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false),
+            prefAutoSort = MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
+        )
+        if (!plan.update && !plan.test) {
             return
         }
 
         val sub = SubscriptionCache(subId, subItem)
 
-        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Updating ${subItem.remarks}")
-        showNotification(
-            context = this,
-            titleResId = R.string.title_pref_auto_update_subscription,
-            content = getString(R.string.subscription_update_updating, subItem.remarks)
-        )
-
-        if (forcedUpdate || MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)) {
+        // Step 1: update the subscription.
+        if (plan.update) {
+            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Updating ${subItem.remarks}")
+            showNotification(
+                context = this,
+                titleResId = R.string.title_pref_auto_update_subscription,
+                content = getString(R.string.subscription_update_updating, subItem.remarks)
+            )
             AngConfigManager.updateConfigViaSub(sub)
         }
 
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
+        if (plan.test) {
+            // Step 2: test the real delay of every server in the group.
+            // Awaited, so the sort below only runs on finished results.
             testSubscriptionServers(sub)
 
-            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
+            if (plan.removeInvalid) {
                 LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: removing invalid servers for ${subItem.remarks}")
                 showNotification(
                     context = this,
@@ -144,7 +214,8 @@ class SubscriptionUpdateService : Service() {
                 )
                 AngConfigManager.removeInvalidServer(subId)
             }
-            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
+            // Step 3: sort by the test results just measured.
+            if (plan.sort) {
                 LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for ${subItem.remarks}")
                 showNotification(
                     context = this,
