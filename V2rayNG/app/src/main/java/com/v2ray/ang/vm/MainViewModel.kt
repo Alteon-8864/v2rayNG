@@ -40,6 +40,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.currentSubscriptionId
 import com.v2ray.ang.ui.mobile.main.updateTestSortSubIds
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
@@ -394,7 +395,7 @@ class MainViewModel(
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
-            MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(uiState.value.selectedGroupId.ifEmpty { null })
+            MainAction.UpdateSubscriptions -> updateCurrentSubscriptionOnly()
             MainAction.UpdateTestAndSortSubscriptions -> updateTestAndSortSubscriptions()
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
@@ -698,6 +699,25 @@ class MainViewModel(
             )
         )
         toast(R.string.title_update_test_sort_started)
+    }
+
+    /**
+     * The subscription manual updates apply to: the selected group, or the
+     * selected server's subscription when the All group is showing.
+     */
+    fun currentSubscriptionId(): String? = currentSubscriptionId(
+        selectedGroupId = uiState.value.selectedGroupId,
+        selectedServerSubscriptionId = uiState.value.selectedGuid
+            ?.let { decodeServerConfig(it)?.subscriptionId }
+    )
+
+    private fun updateCurrentSubscriptionOnly() {
+        val subId = currentSubscriptionId()
+        if (subId == null) {
+            toast(R.string.title_update_subscription_no_subscription)
+            return
+        }
+        updateSubscriptionsOnly(subId)
     }
 
     fun updateSubscriptionsOnly(subId: String? = null) {

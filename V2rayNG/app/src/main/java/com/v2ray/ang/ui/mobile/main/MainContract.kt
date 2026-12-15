@@ -135,3 +135,18 @@ internal class MainTestRequests {
 internal fun updateTestSortSubIds(selectedGroupId: String, groupIds: List<String>): List<String> =
     if (selectedGroupId.isNotEmpty()) listOf(selectedGroupId)
     else groupIds.filter { it.isNotEmpty() }
+
+/**
+ * The single subscription a manual update applies to: the selected group,
+ * or, when the All group (empty ID) is selected, the subscription owning
+ * the currently selected server. Null when neither names a subscription,
+ * so a manual update never falls back to updating every subscription.
+ */
+internal fun currentSubscriptionId(
+    selectedGroupId: String,
+    selectedServerSubscriptionId: String?
+): String? = when {
+    selectedGroupId.isNotEmpty() -> selectedGroupId
+    !selectedServerSubscriptionId.isNullOrEmpty() -> selectedServerSubscriptionId
+    else -> null
+}

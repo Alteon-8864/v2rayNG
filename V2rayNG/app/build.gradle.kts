@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2ray.ang.maige"
         minSdk = 24
         targetSdk = 37
-        versionCode = 767
-        versionName = "2.4.6.1"
+        versionCode = 768
+        versionName = "2.4.6.2"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

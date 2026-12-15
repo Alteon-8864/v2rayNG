@@ -132,6 +132,12 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
         }
     }
 
+    /** Subscription owning the currently selected server, if any. */
+    fun currentSubscriptionId(): String? =
+        MmkvManager.getSelectServer()
+            ?.let { MmkvManager.decodeServerConfig(it)?.subscriptionId }
+            ?.takeIf { it.isNotEmpty() }
+
     fun updateSubscriptionsOnly(subId: String? = null) {
         SubscriptionUpdateViewModel(app).updateSubscriptionsOnly(
             subId = subId,

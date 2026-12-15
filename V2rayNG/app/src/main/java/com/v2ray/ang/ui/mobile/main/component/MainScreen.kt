@@ -139,6 +139,7 @@ fun MainScreen(
     }
     if (showSubscriptionUpdateDialog) {
         SubscriptionUpdateDialog(
+            currentSubId = mainViewModel.currentSubscriptionId(),
             onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
             onUpdated = {
                 onAction(MainAction.RefreshGroups)

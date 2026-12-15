@@ -353,6 +353,7 @@ fun SubSettingScreen(
 
     if (showUpdateDialog) {
         SubscriptionUpdateDialog(
+            currentSubId = viewModel.currentSubscriptionId(),
             onLoadingStateChanged = { loading -> viewModel.setLoading(loading) },
             onUpdated = { viewModel.reload() },
             onDismiss = { showUpdateDialog = false }

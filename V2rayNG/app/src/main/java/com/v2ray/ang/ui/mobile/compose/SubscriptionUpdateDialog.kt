@@ -5,13 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -19,8 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,8 +77,14 @@ private fun CompactSettingsSwitchItem(
     }
 }
 
+/**
+ * Update options for the current subscription only. There is no
+ * subscription picker: confirming updates [currentSubId] alone, and the
+ * confirm button stays disabled when there is no current subscription.
+ */
 @Composable
 fun SubscriptionUpdateDialog(
+    currentSubId: String?,
     updateViewModel: SubscriptionUpdateViewModel = viewModel(),
     onLoadingStateChanged: ((Boolean) -> Unit)? = null,
     onUpdated: () -> Unit = {},
@@ -94,12 +94,6 @@ fun SubscriptionUpdateDialog(
     var autoTestAfterUpdateSubscription by rememberMmkvBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
     var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
-
-    val subscriptions = remember { updateViewModel.getUpdatableSubscriptions() }
-    val defaultSelected = remember(subscriptions) {
-        subscriptions.map { it.guid }.toSet()
-    }
-    var selectedSubIds by remember(defaultSelected) { mutableStateOf(defaultSelected) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -111,31 +105,6 @@ fun SubscriptionUpdateDialog(
         },
         text = {
             Column {
-                if (subscriptions.isNotEmpty()) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 160.dp)
-                    ) {
-                        items(subscriptions, key = { it.guid }) { subCache ->
-                            val isSelected = subCache.guid in selectedSubIds
-                            CompactSettingsSwitchItem(
-                                title = subCache.subscription.remarks.ifEmpty { subCache.subscription.url },
-                                checked = isSelected,
-                                onCheckedChange = { checked ->
-                                    selectedSubIds = if (checked) {
-                                        selectedSubIds + subCache.guid
-                                    } else {
-                                        selectedSubIds - subCache.guid
-                                    }
-                                }
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                }
-
                 CompactSettingsSwitchItem(
                     title = stringResource(R.string.title_sub_update),
                     checked = updateSubscription,
@@ -165,12 +134,14 @@ fun SubscriptionUpdateDialog(
             TextButton(
                 onClick = {
                     onDismiss()
-                    updateViewModel.updateSubscriptionsMore(
-                        subIds = selectedSubIds.toList(),
-                        onUpdated = onUpdated
-                    )
+                    currentSubId?.let { subId ->
+                        updateViewModel.updateSubscriptionsMore(
+                            subIds = listOf(subId),
+                            onUpdated = onUpdated
+                        )
+                    }
                 },
-                enabled = selectedSubIds.isNotEmpty()
+                enabled = currentSubId != null
             ) {
                 Text(text = stringResource(R.string.action_ok))
             }
