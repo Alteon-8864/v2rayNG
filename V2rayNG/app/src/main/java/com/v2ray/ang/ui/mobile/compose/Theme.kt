@@ -102,6 +102,45 @@ private val DarkColor = darkColorScheme(
     surfaceContainerHighest = Color(0xFF333234), // Dark Gray
 )
 
+// Warm light scheme: warm paper background, sand containers, deep warm brown primary,
+// terracotta secondary and olive tertiary. Text pairs keep contrast at or above 4.5.
+private val WarmColor = lightColorScheme(
+    primary = Color(0xFF7A4A21), // Deep Warm Brown
+    onPrimary = Color(0xFFFFF8EE), // Warm White
+    primaryContainer = Color(0xFFEAD3B8), // Light Sand
+    onPrimaryContainer = Color(0xFF4A2E15), // Dark Warm Brown
+    secondary = Color(0xFF9E4A1F), // Terracotta
+    onSecondary = Color(0xFFFFF6EC), // Warm White
+    secondaryContainer = Color(0xFFF3D9C4), // Pale Terracotta Sand
+    onSecondaryContainer = Color(0xFF572A12), // Dark Terracotta Brown
+    tertiary = Color(0xFF5F6B35), // Olive
+    onTertiary = Color(0xFFF7F8EC), // Pale Olive White
+    tertiaryContainer = Color(0xFFDDE0C2), // Light Olive Sand
+    onTertiaryContainer = Color(0xFF333B1C), // Dark Olive
+    error = Color(0xFFA63A2E), // Warm Red
+    errorContainer = Color(0xFFF5D5CB), // Light Warm Red
+    onError = Color(0xFFFFF5F0), // Warm White
+    onErrorContainer = Color(0xFF5C1F16), // Dark Warm Red
+    background = Color(0xFFF8F1E7), // Warm Paper
+    onBackground = Color(0xFF3E2F23), // Deep Warm Brown
+    surface = Color(0xFFFBF6EE), // Warm Ivory
+    onSurface = Color(0xFF3E2F23), // Deep Warm Brown
+    surfaceVariant = Color(0xFFE8DCC8), // Warm Sand
+    onSurfaceVariant = Color(0xFF5C4A38), // Warm Taupe Brown
+    outline = Color(0xFF8A755C), // Warm Gray Brown
+    outlineVariant = Color(0xFFD8C6AC), // Light Warm Sand
+    inverseSurface = Color(0xFF3E2F23), // Deep Warm Brown
+    inverseOnSurface = Color(0xFFF5EBDC), // Warm Paper
+    inversePrimary = Color(0xFFE3B77E), // Light Warm Amber
+    scrim = Color(0xFF2E2118), // Dark Warm Brown
+    surfaceTint = Color(0xFF7A4A21), // Deep Warm Brown
+    surfaceContainerLowest = Color(0xFFFFFAF2), // Warm White
+    surfaceContainerLow = Color(0xFFF5EBDC), // Warm Paper Sand
+    surfaceContainer = Color(0xFFF0E3D0), // Warm Sand
+    surfaceContainerHigh = Color(0xFFEAD9C2), // Deeper Warm Sand
+    surfaceContainerHighest = Color(0xFFE3CDB0), // Deepest Warm Sand
+)
+
 // Semantic Colors
 val colorPing = Color(0xFF009966) // Green
 val colorPingRed = Color(0xFFFF0099) // Pink Red
@@ -141,14 +180,21 @@ object ThemeManager {
     }
 }
 
+internal fun isWarmMode(mode: String): Boolean = mode == "3"
+
+internal fun isDarkMode(mode: String, systemDark: Boolean): Boolean = when (mode) {
+    "1", "3" -> false
+    "2" -> true
+    else -> systemDark
+}
+
+internal fun shouldUseDynamicColor(mode: String, enabled: Boolean, sdkInt: Int): Boolean =
+    enabled && !isWarmMode(mode) && sdkInt >= Build.VERSION_CODES.S
+
 @Composable
 fun resolveDarkTheme(): Boolean {
     val mode by ThemeManager.themeMode.collectAsState()
-    return when (mode) {
-        "1" -> false
-        "2" -> true
-        else -> isSystemInDarkTheme()
-    }
+    return isDarkMode(mode, isSystemInDarkTheme())
 }
 
 val LocalDarkTheme = compositionLocalOf { false }
@@ -159,13 +205,20 @@ fun AppTheme(
     content: @Composable () -> Unit
 ) {
     val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
+    val mode by ThemeManager.themeMode.collectAsState()
+    val warmTheme = isWarmMode(mode)
+    val effectiveDarkTheme = if (warmTheme) false else darkTheme
     val context = LocalContext.current
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        // Warm mode always uses the warm scheme; dynamic color must not override it.
+        warmTheme -> WarmColor
+
+        shouldUseDynamicColor(mode, dynamicColor, Build.VERSION.SDK_INT) -> {
+            if (effectiveDarkTheme) dynamicDarkColorScheme(context)
+            else dynamicLightColorScheme(context)
         }
 
-        darkTheme -> DarkColor
+        effectiveDarkTheme -> DarkColor
         else -> LightColor
     }
     val view = LocalView.current
@@ -174,14 +227,14 @@ fun AppTheme(
             val activity = view.context as? Activity ?: return@SideEffect
             val window = activity.window
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
+                isAppearanceLightStatusBars = !effectiveDarkTheme
+                isAppearanceLightNavigationBars = !effectiveDarkTheme
             }
         }
     }
 
     CompositionLocalProvider(
-        LocalDarkTheme provides darkTheme,
+        LocalDarkTheme provides effectiveDarkTheme,
         LocalAppNotification provides AppNotificationManager
     ) {
         MaterialTheme(

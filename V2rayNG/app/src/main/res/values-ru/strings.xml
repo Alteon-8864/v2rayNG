@@ -524,6 +524,7 @@
         <item>Как в системе</item>
         <item>Светлая</item>
         <item>Тёмная</item>
+        <item>Тёплая</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">Белый список Китая</string>

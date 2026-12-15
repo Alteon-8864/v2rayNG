@@ -518,6 +518,7 @@
         <item>Seguir o sistema</item>
         <item>Claro</item>
         <item>Escuro</item>
+        <item>Quente</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">Lista de permissões da China</string>

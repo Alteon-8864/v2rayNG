@@ -438,6 +438,7 @@
         <item>د سیسټم پیروي</item>
         <item>روښانه</item>
         <item>تیاره</item>
+        <item>تود</item>
     </string-array>
     <string name="routing_preset_china_whitelist">د چین سپین لیست</string>
     <string name="routing_preset_china_blacklist">د چین تور لیست</string>
